@@ -1,38 +1,58 @@
-# OS9X (Html2000)
+# OS9X
 
-**Live gateway:** [http://os9x.com](http://os9x.com)
+**Bringing the modern web to vintage machines — [http://os9x.com](http://os9x.com)**
 
-OS9X is a formally verified Lean 4 compiler and retro-browser proxy that downgrades modern HTML5 / CSS3 web pages into strict **7-bit US-ASCII HTML 4.01 Transitional + Safe CSS1 + ES3 Micro-JS** for classic machines (Windows 98/2000 IE5, Mac OS 9 IE5/Classilla, etc.).
+Old computers (Windows 98/2000 with IE5, Mac OS 9 with IE5 or Classilla, etc.) are locked out of today's web by four things: modern TLS/SNI, HTML5/CSS3 layout (Flexbox, Grid, variables, clipping), modern image formats (WebP, AVIF, inline SVG), and ES6+ JavaScript.
 
-## Architecture
+**OS9X** solves this with real, general-purpose **HTML5/CSS3 → HTML 4.01/CSS1 downgrading** — no site-specific hacks or custom scrapers — backed by a formally verified **Lean 4** compiler.
 
-1. **DOM Extractor (`extractor/extract.mjs`)** — Loads a modern page in headless Chromium, resolves computed styles, honors CSS `clip`/`clip-path` and visibility rules, rasterizes inline SVGs/icons, and emits a compact JSON IR.
-2. **Verified Lean 4 Compiler (`Html2000/`, `Main.lean`)** — Compiles the JSON IR into a 2.2 MB standalone native binary (`html2000`) with machine-checked proofs (`Html2000/Proofs.lean`, 0 `sorry`, 0 custom axioms):
-   - Strict 7-bit US-ASCII output & HTML entity encoding
-   - HTML 4.01 tag whitelist (`serialize_no_html5_tags` — never emits `<section>`, `<nav>`, `<svg>`, `<video>`, etc.)
-   - Safe CSS1-only emission (no flexbox, grid, transforms, calc, or variables)
-   - URL safety (rejects `javascript:`, `vbscript:`, `data:`)
-   - Full-AST viewport width bounding (`allWidthsBounded`)
-   - Integer-luminance contrast guard (`ensureContrast_readable`)
-   - Balanced HTML tags & verified ES3 Micro-JS widgets
-3. **Classic Browser Proxy (`proxy/server.mjs`)** — Serves verified HTML 4.01 over plain HTTP, proxies clicks/forms/history, and rewrites external HTTPS/WebP/AVIF/SVG images through `/img?u=...` with automatic transcoding to baseline JPEG/PNG.
+## How It Works
+
+```
+Modern Web (HTTPS / HTML5 / CSS3 / WebP / JS)
+   │
+   ▼  1. extractor/extract.mjs (Headless Chromium)
+      Resolves computed layout, honors CSS visibility & clip/clip-path,
+      rasterizes inline SVGs/icons, and emits a compact JSON IR.
+   │
+   ▼  2. Html2000/ (Verified Lean 4 Compiler — 2.2 MB native binary)
+      Lowers Flexbox/Grid to HTML 4.01 tables, strips modern CSS,
+      bounds widths to the viewport, guards text contrast, and emits
+      strict 7-bit US-ASCII HTML 4.01 Transitional + CSS1 + ES3 Micro-JS.
+   │
+   ▼  3. proxy/server.mjs (Plain-HTTP Retro Proxy)
+      Serves verified HTML over plain HTTP, proxies clicks/forms/history,
+      and routes external images through /img?u=... with automatic
+      WebP/AVIF/SVG → baseline JPEG/PNG transcoding.
+```
+
+## Formal Guarantees (`Html2000/Proofs.lean`)
+
+Verified in Lean 4 with **0 `sorry`** and **0 custom axioms**:
+
+- **Strict 7-bit US-ASCII** output with safe HTML entity encoding and balanced tags.
+- **HTML 4.01 tag whitelist** (`serialize_no_html5_tags`) — never emits `<section>`, `<nav>`, `<header>`, `<svg>`, `<video>`, `<canvas>`, etc.
+- **Safe CSS1 only** — no Flexbox, Grid, transforms, `calc()`, or CSS variables.
+- **URL safety** — rejects `javascript:`, `vbscript:`, and `data:` schemes.
+- **Viewport width bounding** (`allWidthsBounded`) — prevents runaway horizontal overflow.
+- **Readable contrast** (`ensureContrast_readable`) — guards text legibility when CSS3 gradients/overlays are stripped.
 
 ## Quick Start
 
 ```bash
-# 1. Build the verified Lean 4 compiler & proofs
+# Build the verified Lean 4 compiler & check all proofs
 lake build
 
-# 2. Install Playwright extractor dependencies
+# Install Playwright extractor dependencies
 cd extractor && npm ci && cd ..
 
-# 3. Run the local retro proxy (http://127.0.0.1:2000)
+# Start the local plain-HTTP proxy (http://127.0.0.1:2000)
 node proxy/server.mjs
 ```
 
-## Example Renders (1024x768)
+## Renders (1024×768)
 
-| Site | Modern (Before) | Verified HTML 4.01 (After) |
+| Site | Modern Browser | Verified HTML 4.01 Output |
 | --- | --- | --- |
 | Apple | ![Apple before](renders/apple_before.png) | ![Apple after](renders/apple_after.png) |
 | BBC | ![BBC before](renders/bbc_before.png) | ![BBC after](renders/bbc_after.png) |
