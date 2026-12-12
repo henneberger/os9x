@@ -570,7 +570,7 @@ const LEGACY_REQUIRED_HTML = `<!doctype html>
 <main>
   <h2>Older browser required</h2>
   <p>You need an older browser to visit this website.</p>
-  <p>OS9X is a plain-HTTP gateway built for vintage web browsers such as Internet Explorer 5&ndash;8, Netscape, Classilla, iCab, and early releases of Firefox, Safari, and Opera.</p>
+  <p>OS9X is a plain-HTTP gateway built for classic Mac OS 9, Windows 98, and other vintage browsers (such as Internet Explorer, Netscape, Classilla, WaMCom, iCab, Cyberdog, Mosaic, early Firefox/Safari/Opera, and more).</p>
   <p>Learn more on <a href="https://github.com/henneberger/os9x" target="_blank" rel="noopener">GitHub</a>.</p>
 </main>
 </html>
@@ -595,18 +595,26 @@ function classicBrowser(req) {
   const ua = req.headers['user-agent'] ?? '';
   if (/\b(?:Chromium|Chrome|CriOS|Edge|Edg|OPR)\//i.test(ua)) return false;
   if (req.headers['sec-ch-ua'] || req.headers['sec-fetch-mode']) return false;
-  if (/\bClassilla\/CFM\b/i.test(ua)) return true;
+  // Classic Mac OS (System 7 / Mac OS 8 / Mac OS 9) platform tokens and dedicated vintage browsers.
+  if (
+    /\b(?:Mac_PowerPC|Mac_68000|Mac_68K|PPC Mac OS(?!\s*X)\b|Mac OS [6-9]\b|Macintosh;[^)]*\b(?:68K|PPC)\b(?!\s*Mac OS X))/i.test(ua) ||
+    /\b(?:Classilla|WaMCom|Cyberdog|MacWeb|WannaBe|NCSA[_ ]Mosaic|Spyglass|HotJava|Amaya|NetPositive|WebPositive|TenFourFox|InterWebPPC|AquaFox|Shiira|IBrowse|AWeb|Voyager|(?:xChaos_)?Arachne|Dillo|NetSurf|K-Meleon|Galeon|Phoenix|Firebird|Beonex|AvantGo|Blazer|Xiino|DreamPassport|PlanetWeb|Lynx|ELinks|Links|w3m)\b/i.test(ua) ||
+    /^Mozilla\/[1-4](?:\.|\b)/i.test(ua) ||
+    /\brv:[01]\.\d+.*\bGecko\//i.test(ua)
+  ) {
+    return true;
+  }
   const versionedBrowsers = [
     [/\bMSIE (\d+)/i, 8],
     [/\bFirefox\/(\d+)/i, 3],
     [/\bNetscape(?:6)?\/(\d+)/i, 9],
-    [/\bClassilla\/(\d+)/i, 9],
     [/\bCamino\/(\d+)/i, 2],
     [/\bSeaMonkey\/(\d+)/i, 2],
     [/\biCab[ /](\d+)/i, 4],
     [/\bOpera[ /](?:9\.80\b.*\bVersion\/)?(\d+)/i, 12],
     [/\bSafari\/(\d+)/i, 531],
-    [/^Mozilla\/(\d+)(?:\.\d+)*\s*\[[^\]]+\]/i, 4],
+    [/\bKonqueror\/(\d+)/i, 4],
+    [/\bOmniWeb\/v?(\d+)/i, 622],
   ];
   return versionedBrowsers.some(([pattern, max]) => {
     const match = ua.match(pattern);
