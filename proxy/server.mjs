@@ -251,6 +251,7 @@ function buildChromeBar(currentUrl, statusNote = '') {
   );
 
   const bookmarks = [
+    ['OS9X GitHub', 'https://github.com/henneberger/os9x'],
     ['DuckDuckGo', 'https://duckduckgo.com/'],
     ['Hacker News', 'https://news.ycombinator.com/'],
     ['Amazon', 'https://www.amazon.com/'],
@@ -258,7 +259,6 @@ function buildChromeBar(currentUrl, statusNote = '') {
     ['GitHub (Lean 4)', 'https://github.com/leanprover/lean4'],
     ['MDN <details>', 'https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/details'],
     ['Lean 4', 'https://lean-lang.org/'],
-    ['Rust', 'https://www.rust-lang.org/'],
   ];
 
   const bmChildren = [
@@ -411,6 +411,20 @@ function buildPortalDom() {
               ]
             )
           )
+        ),
+        mkElem(
+          'p',
+          {},
+          { fontSizePx: 12, textColor: { r: 68, g: 68, b: 68, a: 255 }, margin: { top: 16, right: 0, bottom: 0, left: 0 } },
+          [
+            mkText('Source code & Lean 4 proofs: '),
+            mkElem(
+              'a',
+              { href: `/go?u=${encodeURIComponent('https://github.com/henneberger/os9x')}` },
+              { fontSizePx: 12, textColor: { r: 0, g: 51, b: 153, a: 255 }, underline: true },
+              [mkText('github.com/henneberger/os9x')]
+            ),
+          ]
         ),
       ]),
     ],
