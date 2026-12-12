@@ -1,0 +1,51 @@
+name: Deploy to os9x.com
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-os9x
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Pre-flight syntax & proof hygiene checks
+        run: |
+          node --check proxy/server.mjs
+          node --check extractor/extract.mjs
+          if grep -rnE '\bsorry\b|^axiom ' Html2000/; then
+            echo "Found sorry or custom axiom in Html2000/" >&2
+            exit 1
+          fi
+
+      - name: Configure SSH
+        env:
+          OS9X_SSH_KEY: ${{ secrets.OS9X_SSH_KEY }}
+          OS9X_HOST: ${{ secrets.OS9X_HOST }}
+        run: |
+          if [[ -z "$OS9X_HOST" || -z "$OS9X_SSH_KEY" ]]; then
+            echo "Missing required secrets: OS9X_HOST and OS9X_SSH_KEY" >&2
+            exit 1
+          fi
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$OS9X_SSH_KEY" > ~/.ssh/os9x_deploy
+          chmod 600 ~/.ssh/os9x_deploy
+          cat > ~/.ssh/config <<EOF
+          Host *
+            IdentityFile ~/.ssh/os9x_deploy
+            IdentitiesOnly yes
+          EOF
+          chmod 600 ~/.ssh/config
+
+      - name: Redeploy OS9X on EC2
+        env:
+          OS9X_HOST: ${{ secrets.OS9X_HOST }}
+          OS9X_SSH_USER: ${{ secrets.OS9X_SSH_USER || 'ubuntu' }}
+        run: ./deploy/redeploy-aws.sh
