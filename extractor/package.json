@@ -1,0 +1,9 @@
+{
+  "name": "html2000-extractor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "playwright-core": "^1.50.0"
+  }
+}

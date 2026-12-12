@@ -1,0 +1,11 @@
+name = "html2000"
+version = "0.1.0"
+defaultTargets = ["Html2000", "html2000"]
+
+[[lean_lib]]
+name = "Html2000"
+
+[[lean_exe]]
+name = "html2000"
+root = "Main"
+moreLinkArgs = ["-Wl,-platform_version,macos,14.0.0,14.0.0", "-Wl,-dead_strip", "-Wl,-S"]

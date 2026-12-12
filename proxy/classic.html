@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OS9X Classic Browser</title>
+<style>
+  body { margin: 0; background: #e9e7e0; color: #171717; font: 15px system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1rem; padding: .75rem 1rem; border-bottom: 1px solid #94938a; background: #fcfbf6; }
+  h1 { margin: 0; font-size: 1.125rem; }
+  #status, #mouse-hint { margin: 0; }
+  #screen { margin: 1rem auto; width: max-content; max-width: calc(100% - 2rem); overflow: auto; background: #171717; }
+  #screen canvas { display: block; }
+  #screen div { white-space: pre; font: 14px monospace; }
+</style>
+<header>
+  <h1>OS9X</h1>
+  <p id="status" role="status">Starting Windows 98…</p>
+  <p id="mouse-hint" hidden>Click the screen to capture the mouse.</p>
+</header>
+<noscript>This preview needs JavaScript and WebAssembly.</noscript>
+<main id="screen" aria-label="Windows 98 screen">
+  <div></div>
+  <canvas hidden></canvas>
+</main>
+<script src="/classic/libv86.js?rev=2" defer></script>
+<script src="/classic/viewer.js?rev=3" defer></script>
+</html>

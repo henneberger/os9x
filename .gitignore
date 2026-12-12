@@ -1,0 +1,44 @@
+# Lean 4 / Lake build outputs
+.lake/
+build/
+*.olean
+*.ilean
+*.trace
+*.hash
+*.c.o
+*.c.o.export
+
+# Node.js / Playwright
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Runtime output, caches & extracted assets
+out/
+assets/
+img_cache/
+*.tmp
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# macOS / OS / Editors
+.DS_Store
+._*
+Thumbs.db
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
