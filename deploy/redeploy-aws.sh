@@ -43,7 +43,7 @@ trap cleanup_upload EXIT
 
 COPYFILE_DISABLE=1 tar --no-xattrs --exclude=.DS_Store -czf - \
   lean-toolchain lakefile.toml lake-manifest.json Html2000.lean Main.lean Html2000 \
-  proxy/server.mjs proxy/classic.mjs proxy/classic.html proxy/classic-viewer.js proxy/classic-network.js \
+  proxy/server.mjs \
   extractor/extract.mjs extractor/package.json extractor/package-lock.json deploy \
   | remote "cat > '$upload/source.tar.gz'"
 

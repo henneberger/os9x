@@ -6,7 +6,6 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, CHROME_PATH, VIEWPORT, dismissCookieBanners, extractPageDom } from '../extractor/extract.mjs';
-import { serveClassicViewer } from './classic.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
@@ -550,10 +549,52 @@ async function ensurePage(req, res) {
   return session;
 }
 
-function classicBrowser(req, guestAgent) {
-  const ua = guestAgent ?? req.headers['user-agent'] ?? '';
+const LEGACY_REQUIRED_HTML = `<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OS9X - Older Browser Required</title>
+<style>
+  body { margin: 0; background: #e9e7e0; color: #171717; font: 16px/1.5 system-ui, sans-serif; }
+  header { display: flex; align-items: baseline; gap: 1rem; padding: .75rem 1rem; border-bottom: 1px solid #94938a; background: #fcfbf6; }
+  h1 { margin: 0; font-size: 1.125rem; }
+  header a { margin-left: auto; color: #003399; font-size: .9rem; }
+  main { max-width: 36rem; margin: 4rem auto; padding: 2rem; background: #fcfbf6; border: 1px solid #94938a; }
+  h2 { margin-top: 0; font-size: 1.25rem; }
+  a { color: #003399; }
+</style>
+<header>
+  <h1>OS9X</h1>
+  <a href="https://github.com/henneberger/os9x" target="_blank" rel="noopener">GitHub</a>
+</header>
+<main>
+  <h2>Older browser required</h2>
+  <p>You need an older browser to visit this website.</p>
+  <p>OS9X is a plain-HTTP gateway built for vintage web browsers such as Internet Explorer 5&ndash;8, Netscape, Classilla, iCab, and early releases of Firefox, Safari, and Opera.</p>
+  <p>Learn more on <a href="https://github.com/henneberger/os9x" target="_blank" rel="noopener">GitHub</a>.</p>
+</main>
+</html>
+`;
+
+function sendLegacyRequired(req, res) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { Allow: 'GET, HEAD' }).end();
+    return;
+  }
+  const body = Buffer.from(LEGACY_REQUIRED_HTML, 'utf8');
+  res.writeHead(200, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Length': body.length,
+    'Cache-Control': 'no-store',
+  });
+  if (req.method === 'HEAD') return res.end();
+  res.end(body);
+}
+
+function classicBrowser(req) {
+  const ua = req.headers['user-agent'] ?? '';
   if (/\b(?:Chromium|Chrome|CriOS|Edge|Edg|OPR)\//i.test(ua)) return false;
-  if (guestAgent === undefined && (req.headers['sec-ch-ua'] || req.headers['sec-fetch-mode'])) return false;
+  if (req.headers['sec-ch-ua'] || req.headers['sec-fetch-mode']) return false;
   if (/\bClassilla\/CFM\b/i.test(ua)) return true;
   const versionedBrowsers = [
     [/\bMSIE (\d+)/i, 8],
@@ -654,21 +695,9 @@ function sendVerifiedHtml(res, html, stats = {}, extraHeaders = {}) {
 const server = http.createServer(async (req, res) => {
   try {
     if (req.socket.destroyed) return;
-    let reqUrl = new URL(req.url || '/', `http://${HOST}:${PORT}`);
-    if (reqUrl.pathname === '/classic/fetch') {
-      const target = reqUrl.searchParams.get('path') || '';
-      reqUrl = new URL(target, 'http://os9x.com');
-      const allowedPath = reqUrl.pathname === '/' || reqUrl.pathname === '/home'
-        || reqUrl.pathname === '/img' || reqUrl.pathname.startsWith('/assets/') || RENDER_ROUTES.has(reqUrl.pathname);
-      const allowedMethod = ['GET', 'HEAD'].includes(req.method) || (req.method === 'POST' && reqUrl.pathname === '/form');
-      if (!target.startsWith('/') || reqUrl.origin !== 'http://os9x.com' || !allowedPath
-          || !allowedMethod || !classicBrowser(req, req.headers['x-os9x-guest'] || '')) {
-        res.writeHead(403, { 'Content-Type': 'text/plain; charset=us-ascii', 'Cache-Control': 'no-store' });
-        res.end('This connection is restricted to the OS9X guest browser.');
-        return;
-      }
-    } else if (reqUrl.pathname.startsWith('/classic/') || (LEGACY_ONLY && !classicBrowser(req))) {
-      serveClassicViewer(req, res, reqUrl.pathname);
+    const reqUrl = new URL(req.url || '/', `http://${HOST}:${PORT}`);
+    if (LEGACY_ONLY && !classicBrowser(req)) {
+      sendLegacyRequired(req, res);
       return;
     }
     const pathname = reqUrl.pathname;
