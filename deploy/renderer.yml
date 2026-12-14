@@ -1,0 +1,35 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: OS9X sandboxed on-demand browser and HTML 4.01 compiler
+Parameters:
+  BuildRole: {Type: String}
+  Artifact: {Type: String}
+  BaseVersion: {Type: String}
+Resources:
+  Browser:
+    Type: AWS::Lambda::MicrovmImage
+    Properties:
+      Name: os9x-renderer
+      Description: OS9X Playwright and Lean
+      CodeArtifact: {Uri: !Ref Artifact}
+      BaseImageArn: !Sub 'arn:aws:lambda:${AWS::Region}:aws:microvm-image:al2023-1'
+      BaseImageVersion: !Ref BaseVersion
+      BuildRoleArn: !Ref BuildRole
+      Logging:
+        CloudWatch: {LogGroup: /aws/lambda-microvms/os9x-renderer}
+      EgressNetworkConnectors:
+        - !Sub 'arn:aws:lambda:${AWS::Region}:aws:network-connector:aws-network-connector:INTERNET_EGRESS'
+      CpuConfigurations: [{Architecture: ARM_64}]
+      Resources: [{MinimumMemoryInMiB: 512}]
+      # Needed only to create a private network namespace. Both services drop all capabilities.
+      AdditionalOsCapabilities: [ALL]
+      Hooks:
+        Port: 9000
+        MicrovmImageHooks:
+          Ready: ENABLED
+          ReadyTimeoutInSeconds: 45
+          Validate: ENABLED
+          ValidateTimeoutInSeconds: 60
+      EnvironmentVariables: []
+Outputs:
+  Image: {Value: !GetAtt Browser.ImageArn}
+  Version: {Value: !GetAtt Browser.LatestActiveImageVersion}

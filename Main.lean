@@ -4,12 +4,15 @@ open Html2000
 
 private def readAllStdin : IO String := do
   let stdin ← IO.getStdin
-  let mut chunks : Array String := #[]
+  -- A pipe read can split a multi-byte character between two buffers.
+  let mut data := ByteArray.empty
   repeat do
     let buf ← stdin.read 65536
     if buf.isEmpty then break
-    chunks := chunks.push (String.fromUTF8! buf)
-  return String.join chunks.toList
+    data := data ++ buf
+  match String.fromUTF8? data with
+  | some text => return text
+  | none => throw <| IO.userError "Expected a UTF-8 document"
 
 private def printUsage : IO Unit := do
   IO.eprintln "Usage: html2000 [--stats-json] [input.json] [output.html]"

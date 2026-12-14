@@ -1,0 +1,10 @@
+*
+!Html2000/
+!Html2000.lean
+!Main.lean
+!lake-manifest.json
+!lakefile.toml
+!lean-toolchain
+!proxy/portal.mjs
+!extractor/viewport.mjs
+!deploy/compile-portal.mjs

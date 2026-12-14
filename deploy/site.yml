@@ -1,0 +1,143 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: OS9X HTTP-compatible CloudFront distribution and on-demand Lambda gateway
+Parameters:
+  Bucket: {Type: String}
+  GatewayKey: {Type: String}
+  GatewayRole: {Type: String}
+  TableName: {Type: String}
+  Certificate: {Type: String}
+  Image: {Type: String}
+  Version: {Type: String}
+Resources:
+  Gateway:
+    Type: AWS::Lambda::WebFunction
+    Properties:
+      FunctionName: os9x-gateway
+  Revision:
+    Type: AWS::Lambda::WebFunctionRevision
+    Properties:
+      FunctionName: !GetAtt Gateway.FunctionArn
+      BuildConfig:
+        CodeConfig:
+          S3Object:
+            Bucket: !Ref Bucket
+            Key: !Ref GatewayKey
+        RuntimeConfig: {Runtime: nodejs24.x}
+      ServiceConfig:
+        ExecutionRoleArn: !Ref GatewayRole
+        MaxConcurrencyPerEnvironment: 32
+        TimeoutSeconds: 75
+        EnvironmentVariables:
+          AWS_LAMBDA_NODEJS_ENTRYPOINT: gateway/index.js
+          STATE_TABLE: !Ref TableName
+          RENDERER_IMAGE: !Ref Image
+          RENDERER_VERSION: !Ref Version
+  Endpoint:
+    Type: AWS::Lambda::WebFunctionEndpoint
+    Properties:
+      FunctionName: !GetAtt Gateway.FunctionArn
+      EndpointName: origin
+      EndpointType: HomeRegion
+      AuthType: IamAuth
+      RevisionWeights:
+        - RevisionId: !GetAtt Revision.RevisionId
+          Weight: 100
+      ScalingConfig: {MaxEnvironments: 2}
+      ThrottleConfig: {RateLimit: 100}
+  OriginAccess:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: os9x-gateway
+        OriginAccessControlOriginType: lambda
+        SigningBehavior: always-amz-auth
+        SigningProtocol: sigv4
+  Edge:
+    Type: AWS::CloudFront::Function
+    Properties:
+      AutoPublish: true
+      Name: os9x-vintage
+      FunctionConfig:
+        Comment: Serve the modern browser notice without invoking Lambda
+        Runtime: cloudfront-js-2.0
+      FunctionCode: __EDGE_CODE__
+  Forward:
+    Type: AWS::CloudFront::OriginRequestPolicy
+    Properties:
+      OriginRequestPolicyConfig:
+        Name: os9x-gateway
+        CookiesConfig:
+          CookieBehavior: whitelist
+          Cookies: [os9x]
+        HeadersConfig:
+          HeaderBehavior: whitelist
+          Headers: [User-Agent, X-OS9X-Client, Content-Type]
+        QueryStringsConfig: {QueryStringBehavior: all}
+  Site:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: OS9X vintage HTTP gateway
+        Aliases: [os9x.com]
+        ViewerCertificate:
+          AcmCertificateArn: !Ref Certificate
+          SslSupportMethod: sni-only
+          MinimumProtocolVersion: TLSv1.2_2021
+        Origins:
+          - Id: gateway
+            DomainName: !GetAtt Endpoint.DomainName
+            OriginAccessControlId: !GetAtt OriginAccess.Id
+            ConnectionAttempts: 1
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+              OriginReadTimeout: 80
+        DefaultCacheBehavior:
+          TargetOriginId: gateway
+          ViewerProtocolPolicy: allow-all
+          AllowedMethods: [GET, HEAD, OPTIONS, POST, PUT, PATCH, DELETE]
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
+          OriginRequestPolicyId: !Ref Forward
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt Edge.FunctionARN
+        # Only the precompiled, session-independent portal is shared. The
+        # viewer-request function still checks each visitor before a cache hit.
+        CacheBehaviors:
+          - PathPattern: /
+            TargetOriginId: gateway
+            ViewerProtocolPolicy: allow-all
+            AllowedMethods: [GET, HEAD, OPTIONS, POST, PUT, PATCH, DELETE]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized
+            OriginRequestPolicyId: !Ref Forward
+            FunctionAssociations:
+              - EventType: viewer-request
+                FunctionARN: !GetAtt Edge.FunctionARN
+        CustomErrorResponses:
+          - {ErrorCode: 400, ErrorCachingMinTTL: 0}
+          - {ErrorCode: 403, ErrorCachingMinTTL: 0}
+          - {ErrorCode: 404, ErrorCachingMinTTL: 0}
+          - {ErrorCode: 500, ErrorCachingMinTTL: 0}
+          - {ErrorCode: 502, ErrorCachingMinTTL: 0}
+          - {ErrorCode: 503, ErrorCachingMinTTL: 0}
+          - {ErrorCode: 504, ErrorCachingMinTTL: 0}
+  OriginPolicy:
+    Type: AWS::Lambda::ResourcePolicy
+    Properties:
+      ResourceArn: !GetAtt Gateway.FunctionArn
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: OnlyOS9X
+            Effect: Allow
+            Principal: {Service: cloudfront.amazonaws.com}
+            Action: lambda:InvokeWebFunctionEndpoint
+            Resource: !GetAtt Endpoint.EndpointArn
+            Condition:
+              StringEquals:
+                aws:SourceArn: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${Site}'
+Outputs:
+  Domain: {Value: !GetAtt Site.DomainName}
+  Distribution: {Value: !Ref Site}
+  Origin: {Value: !GetAtt Endpoint.DomainName}

@@ -9,7 +9,8 @@ export { chromium };
 export const CHROME_PATH = process.env.CHROME_PATH || (process.platform === 'darwin'
   ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   : undefined);
-export const VIEWPORT = { width: 1024, height: 900 };
+import { VIEWPORT } from './viewport.mjs';
+export { VIEWPORT };
 
 function usage() {
   console.error('Usage: node extract.mjs <url> <outJsonPath> <beforePngPath>');
