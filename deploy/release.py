@@ -28,6 +28,12 @@ def outputs(deployment):
 
 def deploy(name, template, params, artifact, key, bucket):
     existing = stack(name)
+    # An operator may already be deploying this revision when CI starts.
+    # Wait for CloudFormation before comparing keys or uploading anything.
+    if existing and existing['StackStatus'] in {'UPDATE_IN_PROGRESS', 'UPDATE_COMPLETE_CLEANUP_IN_PROGRESS'}:
+        print('Waiting for the current update to', name, flush=True)
+        cf.get_waiter('stack_update_complete').wait(StackName=name, WaiterConfig={'Delay': 10, 'MaxAttempts': 180})
+        existing = stack(name)
     previous = {p['ParameterKey']: p['ParameterValue'] for p in (existing or {}).get('Parameters', [])}
     if key not in (previous.get('GatewayKey'), previous.get('Artifact', '').removeprefix(f's3://{bucket}/')):
         storage.upload_file(str(artifact), bucket, key)

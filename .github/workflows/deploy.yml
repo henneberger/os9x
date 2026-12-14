@@ -34,6 +34,7 @@ jobs:
         with:
           role-to-assume: ${{ vars.OS9X_DEPLOY_ROLE }}
           aws-region: us-east-1
+          mask-aws-account-id: true
           role-session-name: os9x-${{ github.run_id }}
       - name: Roll out the renderer and gateway
         run: |
